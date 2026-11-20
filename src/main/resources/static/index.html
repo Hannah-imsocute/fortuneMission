@@ -30,6 +30,11 @@
           <input id="birth-date" name="birthDate" type="date" required>
           <label for="birth-time">태어난 시간</label>
           <input id="birth-time" name="birthTime" type="time" required>
+          <label class="time-unknown-option">
+            <input id="birth-time-unknown" type="checkbox" aria-describedby="birth-time-hint">
+            시간 모름
+          </label>
+          <p id="birth-time-hint" class="time-note" hidden>한국시간 정오(12:00)를 기준으로 계산해요.</p>
           <label for="gender">성별</label>
           <select id="gender" name="gender" required>
             <option value="FEMALE">여성</option>
@@ -52,6 +57,7 @@
         <div id="fortune-result" hidden>
           <p id="result-date" class="result-date"></p>
           <div id="pillars" class="pillars" aria-label="나의 사주"></div>
+          <p id="assumed-birth-time" class="time-note" hidden></p>
           <div id="elements" class="elements" aria-label="오행 개수"></div>
           <div class="summary-block"><h3>오늘을 위한 한마디</h3><p id="summary"></p></div>
           <div class="quest-heading"><h3>오늘의 세 가지 미션</h3><span id="quest-count">0 / 3 완료</span></div>

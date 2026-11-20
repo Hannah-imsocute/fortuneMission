@@ -1,10 +1,22 @@
 const form = document.querySelector('#fortune-form');
+const birthTime = document.querySelector('#birth-time');
+const birthTimeUnknown = document.querySelector('#birth-time-unknown');
+const birthTimeHint = document.querySelector('#birth-time-hint');
 const generateButton = document.querySelector('#generate-button');
 const loadingMessage = document.querySelector('#loading-message');
 const errorMessage = document.querySelector('#error-message');
 const resultCard = document.querySelector('.result-card');
 const exportStatus = document.querySelector('#export-status');
 let currentResult;
+
+function updateBirthTimeInput() {
+  birthTime.disabled = birthTimeUnknown.checked;
+  birthTime.required = !birthTimeUnknown.checked;
+  birthTimeHint.hidden = !birthTimeUnknown.checked;
+}
+
+birthTimeUnknown.addEventListener('change', updateBirthTimeInput);
+updateBirthTimeInput();
 
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
@@ -15,10 +27,12 @@ form.addEventListener('submit', async (event) => {
   resultCard.setAttribute('aria-busy', 'true');
 
   try {
+    const payload = Object.fromEntries(new FormData(form));
+    payload.birthTimeUnknown = birthTimeUnknown.checked;
     const response = await fetch('/api/fortunes', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(Object.fromEntries(new FormData(form))),
+      body: JSON.stringify(payload),
     });
     const result = await response.json();
     if (!response.ok) throw new Error(result.message || '운세를 생성하지 못했습니다. 다시 시도해주세요.');
@@ -40,6 +54,9 @@ function renderResult(result) {
   currentResult = result;
   document.querySelector('#result-date').textContent = `${result.date} · 나를 위한 오늘의 기록`;
   document.querySelector('#summary').textContent = result.summary;
+  const timeNote = document.querySelector('#assumed-birth-time');
+  timeNote.textContent = assumedBirthTimeNote(result);
+  timeNote.hidden = !result.assumedBirthTime;
   exportStatus.textContent = '';
 
   const pillars = document.querySelector('#pillars');
@@ -48,7 +65,7 @@ function renderResult(result) {
     const item = document.createElement('div');
     const name = document.createElement('span');
     const value = document.createElement('strong');
-    name.textContent = label;
+    name.textContent = key === 'timePillar' && result.assumedBirthTime ? '시주 (추정)' : label;
     value.textContent = result.saju[key];
     item.append(name, value);
     pillars.append(item);
@@ -83,12 +100,20 @@ function renderResult(result) {
   document.querySelector('#fortune-result').hidden = false;
 }
 
+function assumedBirthTimeNote(result) {
+  return result.assumedBirthTime
+    ? `출생시간을 몰라 한국시간 ${result.assumedBirthTime} 기준으로 계산했어요.`
+    : '';
+}
+
 function resultText() {
   const { date, saju, summary, quests } = currentResult;
+  const timePillarLabel = currentResult.assumedBirthTime ? '시주 (추정)' : '시주';
   return [
     `포춘미션 · ${date}`,
     '',
-    `사주: 년주 ${saju.yearPillar} / 월주 ${saju.monthPillar} / 일주 ${saju.dayPillar} / 시주 ${saju.timePillar}`,
+    `사주: 년주 ${saju.yearPillar} / 월주 ${saju.monthPillar} / 일주 ${saju.dayPillar} / ${timePillarLabel} ${saju.timePillar}`,
+    ...(currentResult.assumedBirthTime ? [assumedBirthTimeNote(currentResult)] : []),
     `오행: ${Object.entries(saju.elements).map(([name, count]) => `${name} ${count}`).join(' / ')}`,
     '',
     '[오늘의 운세]',

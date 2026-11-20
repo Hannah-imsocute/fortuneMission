@@ -39,7 +39,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class FortuneApiTest {
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final String SUMMARY = "오늘은 차분하게 계획을 정리해 보세요.";
-    private static final List<String> QUESTS = List.of("산책 10분 하기", "물 한 잔 마시기", "책상 정리하기");
     private static final Map<String, String> INPUT = Map.of(
             "birthDate", "2000-01-07", "birthTime", "12:00", "gender", "FEMALE");
     private static final AtomicReference<Reply> REPLY = new AtomicReference<>();
@@ -59,7 +58,7 @@ class FortuneApiTest {
 
     @BeforeEach
     void resetOllama() throws Exception {
-        REPLY.set(new Reply(200, envelope(JSON.writeValueAsString(Map.of("summary", SUMMARY, "quests", QUESTS))), 0));
+        REPLY.set(new Reply(200, envelope(JSON.writeValueAsString(Map.of("summary", SUMMARY))), 0));
         CAPTURED.set(null);
         METHOD.set(null);
     }
@@ -81,7 +80,12 @@ class FortuneApiTest {
         assertThat(result).isNotNull();
         assertThat(LocalDate.parse(result.path("date").asText())).isIn(before, after);
         assertThat(result.path("summary").asText()).isEqualTo(SUMMARY);
-        assertThat(JSON.convertValue(result.path("quests"), List.class)).containsExactlyElementsOf(QUESTS);
+        assertThat(result.has("assumedBirthTime")).isFalse();
+        JsonNode quests = result.path("quests");
+        assertThat(quests).hasSize(3);
+        assertThat(List.of(quests.get(0).asText(), quests.get(1).asText()))
+                .extracting(quest -> quest.substring(0, 1)).containsExactlyInAnyOrder("금", "수");
+        assertThat(quests).anySatisfy(quest -> assertThat(quest.asText()).startsWith("수 · ").contains("물 한 잔"));
         assertThat(result.at("/saju/dayPillar").asText()).isEqualTo("甲子");
         assertThat(result.at("/saju/timePillar").asText()).isEqualTo("庚午");
         int elementCount = 0;
@@ -95,15 +99,32 @@ class FortuneApiTest {
         assertThat(sent.path("model").asText()).isEqualTo("test-model");
         assertThat(sent.path("stream").asBoolean(true)).isFalse();
         assertThat(sent.path("think").asBoolean(true)).isFalse();
-        assertThat(sent.at("/format/properties/quests/minItems").asInt()).isEqualTo(3);
-        assertThat(sent.at("/format/properties/quests/maxItems").asInt()).isEqualTo(3);
+        assertThat(sent.at("/format/required/0").asText()).isEqualTo("summary");
+        assertThat(sent.at("/format/properties").has("quests")).isFalse();
         assertThat(sent.at("/messages/0/role").asText()).isEqualTo("system");
         JsonNode prompt = JSON.readTree(sent.at("/messages/1/content").asText());
         assertThat(prompt.path("birthDate").asText()).isEqualTo("2000-01-07");
         assertThat(prompt.path("birthTime").asText()).isEqualTo("12:00");
+        assertThat(prompt.path("birthTimeUnknown").asBoolean(true)).isFalse();
         assertThat(prompt.path("gender").asText()).isEqualTo("FEMALE");
         assertThat(prompt.path("today").asText()).isEqualTo(result.path("date").asText());
         assertThat(prompt.path("saju")).isEqualTo(result.path("saju"));
+        assertThat(prompt.path("quests")).isEqualTo(quests);
+    }
+
+    @Test
+    void usesNoonWhenBirthTimeIsExplicitlyUnknown() throws Exception {
+        JsonNode withTime = generate().getBody();
+        ResponseEntity<JsonNode> response = rest.postForEntity("/api/fortunes",
+                Map.of("birthDate", "2000-01-07", "birthTimeUnknown", true, "gender", "FEMALE"), JsonNode.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        JsonNode result = response.getBody();
+        assertThat(result.path("assumedBirthTime").asText()).isEqualTo("12:00");
+        assertThat(result.path("saju")).isEqualTo(withTime.path("saju"));
+        JsonNode prompt = JSON.readTree(CAPTURED.get().at("/messages/1/content").asText());
+        assertThat(prompt.path("birthTime").asText()).isEqualTo("12:00");
+        assertThat(prompt.path("birthTimeUnknown").asBoolean()).isTrue();
     }
 
     @ParameterizedTest
@@ -114,7 +135,7 @@ class FortuneApiTest {
         ResponseEntity<JsonNode> response = generate();
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_GATEWAY);
-        assertThat(response.getBody().path("message").asText()).contains("퀘스트 3개", "JSON");
+        assertThat(response.getBody().path("message").asText()).contains("운세 요약", "JSON");
     }
 
     static Stream<String> invalidModelReplies() throws Exception {
@@ -122,10 +143,10 @@ class FortuneApiTest {
                 "not JSON",
                 "{}",
                 envelope(""),
-                envelope("```json\n{\"summary\":\"text\",\"quests\":[]}\n```"),
-                envelope(JSON.writeValueAsString(Map.of("summary", SUMMARY, "quests", List.of("한 개")))),
-                envelope(JSON.writeValueAsString(Map.of("summary", " ", "quests", QUESTS))),
-                envelope(JSON.writeValueAsString(Map.of("summary", SUMMARY, "quests", List.of("하나", " ", "셋")))));
+                envelope("```json\n{\"summary\":\"text\"}\n```"),
+                envelope("{\"quests\":[\"한 개\"]}"),
+                envelope("{\"summary\":\" \"}"),
+                envelope("{\"summary\":123}"));
     }
 
     @ParameterizedTest
@@ -152,20 +173,23 @@ class FortuneApiTest {
 
     @Test
     void rejectsMissingInputWithoutCallingOllama() {
-        ResponseEntity<JsonNode> response = rest.postForEntity("/api/fortunes", Map.of("birthDate", "2000-01-07"), JsonNode.class);
+        ResponseEntity<JsonNode> response = rest.postForEntity("/api/fortunes",
+                Map.of("birthDate", "2000-01-07", "gender", "FEMALE"), JsonNode.class);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-        assertThat(response.getBody().path("message").asText()).contains("생년월일, 출생시간, 성별");
+        assertThat(response.getBody().path("message").asText()).contains("출생시간", "시간 모름");
         assertThat(CAPTURED.get()).isNull();
     }
 
     @Test
     void blankModelDoesNotCallOllama() {
         OllamaClient client = new OllamaClient(JSON, ollamaUrl(), "", Duration.ofSeconds(2));
-        BirthRequest birth = new BirthRequest(LocalDate.of(2000, 1, 7), LocalTime.NOON, Gender.FEMALE);
+        BirthRequest birth = new BirthRequest(LocalDate.of(2000, 1, 7), LocalTime.NOON, Gender.FEMALE, false);
         SajuAnalysis saju = new SajuCalculator().calculate(birth.birthDate(), birth.birthTime());
+        LocalDate today = LocalDate.of(2026, 11, 11);
 
-        assertThatThrownBy(() -> client.generate(birth, saju, LocalDate.of(2026, 11, 11)))
+        assertThatThrownBy(() -> client.generateSummary(birth, birth.birthTime(), saju, today,
+                ElementMissions.forDay(saju.elements(), today)))
                 .isInstanceOfSatisfying(ResponseStatusException.class, exception -> {
                     assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
                     assertThat(exception.getReason()).contains("OLLAMA_MODEL");

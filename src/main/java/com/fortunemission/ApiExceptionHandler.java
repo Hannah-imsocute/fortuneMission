@@ -17,6 +17,6 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<Map<String, String>> unreadable() {
-        return ResponseEntity.badRequest().body(Map.of("message", "생년월일, 출생시간, 성별을 입력해주세요."));
+        return ResponseEntity.badRequest().body(Map.of("message", "생년월일과 성별을 입력하고, 출생시간을 입력하거나 시간 모름을 선택해주세요."));
     }
 }
