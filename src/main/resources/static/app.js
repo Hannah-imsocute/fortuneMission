@@ -7,6 +7,13 @@ const loadingMessage = document.querySelector('#loading-message');
 const errorMessage = document.querySelector('#error-message');
 const resultCard = document.querySelector('.result-card');
 const exportStatus = document.querySelector('#export-status');
+const elementSymbols = {
+  목: ['木', '봄에 새싹이 뻗어 나가듯, 새로운 일을 시작하고 꾸준히 키워 가는 성장을 상징해요.'],
+  화: ['火', '불이 주변을 밝히고 데우듯, 열정을 행동으로 옮기고 생각과 감정을 표현하는 힘을 상징해요.'],
+  토: ['土', '땅이 뿌리를 받쳐 주듯, 일상의 기반을 다지고 변화 속에서 균형을 잡는 힘을 상징해요.'],
+  금: ['金', '금속으로 만든 도구가 모양을 다듬듯, 기준을 세우고 필요한 것을 골라 정리하는 힘을 상징해요.'],
+  수: ['水', '물이 지형을 따라 흐르듯, 상황에 맞춰 유연하게 움직이고 깊이 생각하는 힘을 상징해요.'],
+};
 let currentResult;
 
 function updateBirthTimeInput() {
@@ -73,9 +80,17 @@ function renderResult(result) {
 
   const elements = document.querySelector('#elements');
   elements.replaceChildren();
-  for (const [name, count] of Object.entries(result.saju.elements)) {
-    const item = document.createElement('span');
-    item.textContent = `${name} ${count}`;
+  for (const [name, [hanja, meaning]] of Object.entries(elementSymbols)) {
+    const item = document.createElement('div');
+    const term = document.createElement('dt');
+    const label = document.createElement('strong');
+    const count = document.createElement('span');
+    const description = document.createElement('dd');
+    label.textContent = `${name}(${hanja})`;
+    count.textContent = `${result.saju.elements[name]}개`;
+    description.textContent = meaning;
+    term.append(label, count);
+    item.append(term, description);
     elements.append(item);
   }
 
