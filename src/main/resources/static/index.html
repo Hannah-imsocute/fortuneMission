@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#050505">
+  <link rel="icon" href="data:,">
   <title>FATE : CODE — 포춘미션</title>
   <link rel="stylesheet" href="./style.css">
   <script src="./sphere.js" defer></script>
@@ -12,7 +13,7 @@
 <body>
   <header class="site-header">
     <a class="brand" href="#top" aria-label="포춘미션 처음으로">F<span>/</span>M</a>
-    <nav aria-label="주 메뉴"><a id="sample-link" href="?preview=1#result" hidden>샘플 결과</a><a href="#input">해독 시작 <span aria-hidden="true">↗</span></a></nav>
+    <nav aria-label="주 메뉴"><a href="#input">해독 시작 <span aria-hidden="true">↗</span></a></nav>
   </header>
 
   <main id="top">
@@ -27,24 +28,34 @@
         <p>태어난 순간의 사주와 오행을 살아 움직이는 구체로 만나고, 오늘의 미션을 발견하세요.</p>
       </div>
       <a class="start" href="#input" aria-label="해독 시작"><span aria-hidden="true">↓</span></a>
-      <div class="hero-footer"><span>FIVE ELEMENTS / LIVE SYSTEM</span><span>00 — ORIGIN</span></div>
     </section>
 
     <div class="visual" aria-hidden="true">
       <canvas id="sphere"></canvas>
       <div class="sphere-fallback"></div>
+      <div class="completion-wave"></div>
     </div>
 
     <div class="workspace">
       <section id="input" class="input-card" aria-labelledby="input-title">
-        <div class="section-heading"><span class="step">01</span><h2 id="input-title">출생 기록</h2></div>
+        <div class="section-heading"><h2 id="input-title">출생 기록</h2></div>
         <p class="section-copy">한국 출생 · 양력 기준으로 입력해주세요.</p>
-        <p id="preview-notice" hidden>미리보기 모드 · 고정 샘플 결과가 표시됩니다.</p>
         <form id="fortune-form">
           <label for="birth-date">생년월일 <span>양력</span></label>
           <input id="birth-date" name="birthDate" type="date" required>
-          <label for="birth-time">태어난 시간</label>
-          <input id="birth-time" name="birthTime" type="time" required>
+          <fieldset id="time-fields">
+            <legend>태어난 시간</legend>
+            <div class="time-entry">
+              <select id="meridiem" aria-label="오전 또는 오후"><option value="am">오전</option><option value="pm">오후</option></select>
+              <input id="birth-hour" aria-label="시" placeholder="시" inputmode="numeric" maxlength="2" required>
+              <span aria-hidden="true">:</span>
+              <input id="birth-minute" aria-label="분" placeholder="분" inputmode="numeric" maxlength="2" required>
+              <div class="time-picker">
+                <input id="birth-time" type="time" tabindex="-1" aria-hidden="true" class="native-time">
+                <button id="open-time" type="button" aria-label="시계로 출생시간 선택" aria-controls="birth-time">◷</button>
+              </div>
+            </div>
+          </fieldset>
           <label class="time-unknown-option">
             <input id="birth-time-unknown" type="checkbox" aria-describedby="birth-time-hint">
             시간 모름
@@ -63,7 +74,7 @@
       </section>
 
       <section id="result" class="result-card" aria-labelledby="result-title" aria-busy="false">
-        <div class="section-heading"><span class="step">02</span><h2 id="result-title" tabindex="-1">오늘의 포춘미션</h2></div>
+        <div class="section-heading"><h2 id="result-title" tabindex="-1">오늘의 포춘미션</h2></div>
         <div id="empty-result" class="empty-result">
           <h3>해독 대기</h3>
           <p>정보를 입력하면 나의 사주와<br>오늘의 운세, 세 가지 미션이 나타납니다.</p>
@@ -73,13 +84,31 @@
           <div id="pillars" class="pillars" aria-label="나의 사주"></div>
           <p id="assumed-birth-time" class="time-note" hidden></p>
           <section class="element-section" aria-labelledby="elements-title">
-            <h3 id="elements-title">나의 오행과 그 의미</h3>
+            <h3 id="elements-title">FATE DNA <span>· 나의 오행</span></h3>
             <p class="element-note">사주 여덟 글자에서 각 오행이 몇 번 나오는지와 전통적인 상징을 살펴보세요.</p>
-            <dl id="elements" class="elements"></dl>
+            <div id="dna-stage" class="dna-stage">
+              <div class="orbit" aria-hidden="true"></div>
+              <div id="sphere-control" tabindex="0" role="group" aria-label="운명 구체" aria-describedby="sphere-instructions"></div>
+              <div id="elements" class="elements" role="group" aria-label="오행 탐색"></div>
+            </div>
+            <p id="sphere-instructions" class="element-note">드래그 또는 방향키로 회전하세요. +와 −로 크기를 조절할 수 있어요.</p>
+            <div class="zoom-actions" role="group" aria-label="운명 구체 확대 및 축소">
+              <button id="zoom-out" type="button" aria-label="구체 축소">−</button>
+              <button id="zoom-in" type="button" aria-label="구체 확대">+</button>
+              <button id="zoom-reset" type="button">초기화</button>
+            </div>
+            <div id="element-detail" class="element-detail" aria-live="polite" hidden>
+              <h4 id="element-name"></h4><p id="element-meaning"></p><p id="element-mission"></p>
+            </div>
           </section>
           <div class="summary-block"><h3>오늘을 위한 한마디</h3><p id="summary"></p></div>
           <div class="quest-heading"><h3>오늘의 세 가지 미션</h3><span id="quest-count">0 / 3 완료</span></div>
           <ul id="quests" class="quests"></ul>
+          <p id="evolution" class="evolution" role="status"></p>
+          <div id="complete" class="complete" hidden>
+            <p>TODAY'S FATE COMPLETED</p>
+            <p>오늘의 미션을 모두 달성했어요.</p>
+          </div>
           <div class="export-actions">
             <button id="copy-button" type="button">답변 복사</button>
             <button id="download-button" type="button">텍스트 다운로드 ↓</button>

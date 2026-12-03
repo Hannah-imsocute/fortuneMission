@@ -7,10 +7,22 @@ const fateSphere = (() => {
   const intro = document.querySelector('.intro');
   const input = document.querySelector('#input');
   const result = document.querySelector('#result');
+  const stage = document.querySelector('#dna-stage');
+  const control = document.querySelector('#sphere-control');
+  const evolutionDisplay = document.querySelector('#evolution');
+  const wave = document.querySelector('.completion-wave');
   const keys = ['목', '화', '토', '금', '수'];
   const weights = [0, 0, 0, 0, 1];
   const targetWeights = [...weights];
-  let active = false;
+  let distribution = [...weights];
+  let seed = 0;
+  let level = 0;
+  let completion = 0;
+  let zoom = 1;
+  let yaw = 0;
+  let pitch = 0;
+  let drag;
+  let lastScene;
   let visible = true;
   let pending = false;
   let signal = 0;
@@ -26,8 +38,8 @@ const fateSphere = (() => {
 
   const surface = `#version 300 es
     precision highp float;
-    uniform vec2 resolution, center, tilt;
-    uniform float radius, time, signal, dissolve, pulse, reveal;
+    uniform vec2 resolution, center, tilt, orientation;
+    uniform float radius, time, signal, dissolve, pulse, reveal, dna, energy, completion, spinAngle;
     uniform float weights[5];
     out vec4 color;
 
@@ -51,7 +63,7 @@ const fateSphere = (() => {
       return sin(q.x)*cos(q.y)+sin(q.y)*cos(q.z)+sin(q.z)*cos(q.x);
     }
     void material(vec3 p, out float field, out vec3 ink) {
-      float m = noise(p*3.15+vec3(7.32,6.4,1.2));
+      float m = noise(p*3.15+vec3(7.32,6.4,1.2)+dna*5.);
       float selector = clamp((m-.16)/.68,0.,.999);
       float boundary = 0.;
       float masks[5];
@@ -72,9 +84,9 @@ const fateSphere = (() => {
       float water=labyrinth(p);
       float total=max(.001,masks[0]+masks[1]+masks[2]+masks[3]+masks[4]);
       field=(wood*masks[0]+fire*masks[1]+earth*masks[2]+metal*masks[3]+water*masks[4])/total;
-      ink=(vec3(.42,1.,.55)*masks[0]+vec3(1.,.31,.27)*masks[1]
+      ink=(vec3(.42,1.,.55)*masks[0]+mix(vec3(1.,.18,.12),vec3(1.,.57,.13),.5+.5*sin(fire*2.))*masks[1]
         +vec3(1.,.74,.28)*masks[2]+vec3(.82,.89,1.)*masks[3]
-        +vec3(.42,.91,1.)*masks[4])/total;
+        +mix(vec3(.14,.43,.87),vec3(.42,.91,1.),.75+.25*sin(water))*masks[4])/total;
     }
     void main() {
       vec2 uv = (gl_FragCoord.xy-center)/radius;
@@ -82,34 +94,47 @@ const fateSphere = (() => {
       if(r>2.45) discard;
       float halo=exp(-max(0.,r-1.)*7.)*.12*reveal;
       float wave=exp(-pow((r-(1.+(1.-pulse)*.92))*28.,2.))*pulse*.43;
-      vec3 glow=vec3(.22,.71,.79)*(halo+wave);
+      vec3 tint=weights[0]*vec3(.25,.92,.51)+weights[1]*vec3(1.,.28,.12)
+        +weights[2]*vec3(.96,.67,.26)+weights[3]*vec3(.76,.88,1.)+weights[4]*vec3(.22,.71,.79);
+      vec2 orbit=rotate(.45)*uv;
+      float orbitDistance=length(vec2(orbit.x,orbit.y*2.5));
+      float orbitLight=exp(-pow((orbitDistance-1.27)*65.,2.))*smoothstep(1.,2.,energy);
+      float shock=exp(-pow((r-mix(2.42,.86,completion))*36.,2.))*completion;
+      vec3 glow=tint*(halo+wave+shock*.4+orbitLight*.26);
       // Perspective ray from the camera to the spherical surface.
       vec3 ray=normalize(vec3(uv*.393,-1.));
       vec3 camera=vec3(0,0,2.75);
-      float size=1.+sin(time*1.2)*.017+sin(atan(uv.y,uv.x)*5.+time*.72)*(.012+signal*.002);
+      float angle=atan(uv.y,uv.x);
+      float size=1.+sin(time*1.2)*.008+sin(angle*5.+time*.72)*(.012+signal*.001);
+      size+=weights[0]*sin(angle*7.+dna*6.)*.024
+        +weights[1]*sin(angle*11.-time*3.+dna*4.)*.031
+        +weights[2]*sin(angle*3.+dna*5.)*.030
+        +weights[3]*(abs(sin(angle*4.+dna))-.5)*.062
+        +weights[4]*sin(angle*4.+time*.8)*.018;
       float b=dot(camera,ray);
       float h=b*b-dot(camera,camera)+size*size;
-      if(h<=0.) { color=vec4(glow,halo+wave); return; }
+      if(h<=0.) { color=vec4(glow,halo+wave+shock*.35+orbitLight*.26); return; }
       vec3 p=normalize(camera+ray*(-b-sqrt(h)));
-      mat2 spin=rotate(time*(.14+signal*.006)+tilt.x*.42);
-      mat2 pitch=rotate(-.27+tilt.y*.31);
+      mat2 spin=rotate(spinAngle+orientation.x);
+      mat2 pitch=rotate(-.27+orientation.y);
       vec3 samplePoint=p;
       samplePoint.yz=pitch*samplePoint.yz;
       samplePoint.xz=spin*samplePoint.xz;
       float field;
       vec3 ink;
-      material(samplePoint,field,ink);
+      material(samplePoint*(1.+dna*.48)+dna*vec3(2.3,3.8,1.4),field,ink);
       float band=1.-smoothstep(.12,.59,abs(field));
       float threads=pow(max(0.,.5+.5*cos(field*23.)),10.)*(1.-band);
       float ridge=smoothstep(.10,.68,band);
       vec3 normal=normalize(p+vec3(-dFdx(ridge),-dFdy(ridge),0.)*radius*.009);
       vec3 light=normalize(vec3(-.49+tilt.x*.35,.65+tilt.y*.28,.68));
       float diffuse=max(0.,dot(normal,light));
-      float spec=pow(max(0.,dot(normal,normalize(light-ray))),38.);
+      float spec=pow(max(0.,dot(normal,normalize(light-ray))),mix(30.,74.,weights[3]));
       float rim=pow(1.-max(0.,dot(p,-ray)),3.);
       vec3 dark=vec3(.014,.033,.042)+ink*(.038*diffuse+.108*rim);
       vec3 lit=ink*(.82*diffuse+.20+.29*rim);
       vec3 surface=mix(dark,lit,ridge*.91)+ink*(threads*.15+spec*.35);
+      surface+=ink*(.062*energy*(ridge+rim)+smoothstep(.2,1.,energy)*max(0.,1.-length(uv))*.14);
       surface+=ink*exp(-pow((samplePoint.y-(1.-2.*pulse))*19.,2.))*pulse*.35;
       float formation=smoothstep(0.,.17,reveal-(samplePoint.y*.23+.23)-noise(samplePoint*7.)*.22);
       float breakup=smoothstep(dissolve*.99-.13,dissolve*.99+.08,noise(samplePoint*35.));
@@ -121,41 +146,49 @@ const fateSphere = (() => {
 
   const particleVertex = `#version 300 es
     precision highp float;
-    uniform vec2 resolution, center, tilt;
-    uniform float radius, time, signal, dissolve, pulse, reveal;
+    uniform vec2 resolution, center, tilt, orientation;
+    uniform float radius, time, signal, dissolve, pulse, reveal, dna, energy, completion, spinAngle;
     out float brightness;
     out float depth;
+    uniform float weights[5];
     float random(float n) { return fract(sin(n*91.3458)*47453.5453); }
     void main() {
-      float id=float(gl_VertexID)+1.;
+      float id=float(gl_VertexID)+1.+dna*2048.;
       float z=random(id)*2.-1.;
       float phi=random(id+821.)*6.283185;
-      bool dust=mod(id,7.)<1.;
+      bool dust=mod(float(gl_VertexID),7.)<1.;
       float spread=dust?1.18+random(id+17.)*.85:1.+dissolve*(.12+random(id+18.)*.87);
-      float angle=phi+time*(dust?.15:.27)+dissolve*time*.24*z+tilt.x*.23;
+      spread+=smoothstep(1.,3.,energy)*random(id+91.)*.45;
+      spread+=sin(pulse*3.14159)*.45;
+      float angle=phi+spinAngle*(dust?1.1:1.9)+dissolve*time*.24*z+orientation.x*.45;
+      angle+=weights[1]*sin(time*2.1+id)*.17+weights[4]*sin(time*.9+z*5.)*.21;
       float ring=sqrt(1.-z*z);
       vec3 p=vec3(cos(angle)*ring,z,sin(angle)*ring)*spread;
       p.y+=sin(angle*3.+time*.7)*.10*dissolve;
+      p.y=mix(p.y,p.y*.31,smoothstep(1.5,3.,energy)*step(.57,random(id+70.)));
       float perspective=2.55/(2.75-p.z);
       vec2 pixel=center+p.xy*radius*perspective;
       gl_Position=vec4(pixel/resolution*2.-1.,0,1);
       gl_PointSize=clamp(radius*.0105,1.1,3.7)*(.65+random(id+98.)*.58)*perspective;
       depth=smoothstep(-.9,.8,p.z);
       float hiddenBySurface=step(1.09,length(p.xy*perspective))+step(.0,p.z);
-      brightness=reveal*(dust?.16+signal*.022:.66*dissolve)*(.35+.65*depth)
+      brightness=reveal*(dust?.11+signal*.012+energy*.055:.66*dissolve+energy*.065)*(.35+.65*depth)
         *mix(min(hiddenBySurface,1.),1.,dissolve)*(.73+.27*sin(phi+time*1.6));
     }
   `;
 
   const particleFragment = `#version 300 es
-    precision mediump float;
+    precision highp float;
     in float brightness;
     in float depth;
+    uniform float weights[5];
     out vec4 color;
     void main() {
       float dotShape=1.-smoothstep(.05,.5,length(gl_PointCoord-.5));
       float a=brightness*dotShape;
-      color=vec4(mix(vec3(.18,.59,.65),vec3(.7,1.,1.),depth)*a,a);
+      vec3 tint=weights[0]*vec3(.34,.97,.55)+weights[1]*vec3(1.,.34,.18)
+        +weights[2]*vec3(.98,.71,.28)+weights[3]*vec3(.79,.88,1.)+weights[4]*vec3(.22,.73,.84);
+      color=vec4(mix(tint,tint*.42+vec3(.58),depth)*a,a);
     }
   `;
 
@@ -170,21 +203,41 @@ const fateSphere = (() => {
     const progress = Math.max(0, Math.min(1, -hero.top / hero.height));
     const inResult = output.top < height * .65 && output.bottom > 0;
     const section = inResult ? 'result' : form.top < height * .55 ? 'input' : 'hero';
-    document.body.dataset.scene = section;
+    if (lastScene !== section) {
+      document.body.dataset.scene = section;
+      lastScene = section;
+    }
     const mobile = narrow.matches;
     const base = Math.min(width * (mobile ? .32 : .184), height * (mobile ? .205 : .275));
-    const resultProgress = Math.max(0, Math.min(1, -output.top / Math.max(1, output.height - height)));
-    const heroY = Math.max(0, hero.top) + hero.height * .49;
-    let x = ease(width * (mobile ? .52 : .54), width * (mobile ? .84 : .74), progress);
+    const heroY = hero.height * .49;
+    let x = ease(width * (mobile ? .52 : .54), width * (mobile ? .78 : .74), progress);
     let y = height - ease(heroY, height * (mobile ? .19 : .48), progress);
     let r = base * ease(1, mobile ? .48 : 1.19, progress);
+    let opacity = 1;
     if (inResult) {
-      x = width * (mobile ? .83 : .82);
-      y = height * (mobile ? .85 + resultProgress * .025 : .57 - resultProgress * .23);
-      r = base * (mobile ? .40 - resultProgress * .20 : .86 - resultProgress * .24);
+      const orbit = stage.getBoundingClientRect();
+      const evolution = evolutionDisplay.getBoundingClientRect();
+      const stageVisible = orbit.height && orbit.bottom > 0 && orbit.top < height;
+      if (stageVisible) {
+        x = orbit.left + orbit.width / 2;
+        y = height - (orbit.top + orbit.height / 2);
+        r = Math.min(orbit.width, orbit.height) * .255 * zoom;
+      } else if (evolution.height && (evolution.top < height * 1.35 || level > 0)) {
+        x = evolution.right - Math.min(evolution.width * .20, 113);
+        y = height - Math.max(height * .23, Math.min(evolution.top + evolution.height / 2, height * .73));
+        r = Math.min(evolution.width * .14, 83);
+        if (evolution.top > height || evolution.bottom < 0) {
+          x = mobile ? width - 54 : width * .82;
+          opacity = mobile ? .48 : .8;
+          r = mobile ? 36 : Math.min(base * .62, 110);
+        }
+      } else {
+        x = width * .82;
+        y = height * .72;
+        r = base * (mobile ? .40 : .8);
+        opacity = orbit.height && orbit.top < height * 1.25 ? 0 : 1;
+      }
     }
-    if (active && !motion.matches) r *= mobile ? 1.22 : 1.08;
-    const opacity = mobile && inResult ? 1 - resultProgress * .66 : 1;
     return { width, height, x, y, r, opacity };
   }
 
@@ -206,7 +259,7 @@ const fateSphere = (() => {
       gl.linkProgram(shaderProgram);
       if (!gl.getProgramParameter(shaderProgram, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(shaderProgram));
       const uniforms = Object.fromEntries(
-        ['resolution', 'center', 'tilt', 'radius', 'time', 'signal', 'dissolve', 'pulse', 'reveal', 'weights[0]']
+        ['resolution', 'center', 'tilt', 'orientation', 'radius', 'time', 'signal', 'dissolve', 'pulse', 'reveal', 'dna', 'energy', 'completion', 'spinAngle', 'weights[0]']
           .map((name) => [name, gl.getUniformLocation(shaderProgram, name)])
       );
       return { shaderProgram, uniforms };
@@ -221,10 +274,14 @@ const fateSphere = (() => {
     let scatter = 0;
     let influence = 0;
     let view;
+    let energy = 0;
+    let spinAngle = 0;
+    let currentSeed = 0;
+    let lastOpacity = -1;
 
     function draw(now) {
       frame = 0;
-      if (!visible || document.hidden) return;
+      if (!visible || document.hidden || gl.isContextLost()) return;
       const delta = previous ? Math.min((now - previous) / 1000, .12) : .016;
       previous = now;
       const reduced = motion.matches;
@@ -234,7 +291,12 @@ const fateSphere = (() => {
       }
       const amount = reduced ? 1 : 1 - Math.exp(-delta * 5);
       const layout = measure();
-      canvas.style.opacity = layout.opacity;
+      if (!layout.width || !layout.height) return;
+      if (lastOpacity !== layout.opacity) {
+        canvas.style.opacity = layout.opacity;
+        lastOpacity = layout.opacity;
+      }
+      if (!layout.opacity) return;
       const ratio = Math.min(devicePixelRatio || 1, narrow.matches ? 1 : 1.35, 1650 / layout.width);
       const target = {
         width: Math.round(layout.width * ratio), height: Math.round(layout.height * ratio),
@@ -248,6 +310,12 @@ const fateSphere = (() => {
       tilt[1] = ease(tilt[1], reduced ? 0 : pointer[1], amount);
       weights.forEach((weight, index) => { weights[index] = ease(weight, targetWeights[index], amount); });
       pulse = reduced ? 0 : Math.max(0, pulse - delta * .9);
+      completion = reduced ? 0 : Math.max(0, completion - delta * .72);
+      energy = ease(energy, level, amount);
+      currentSeed = ease(currentSeed, seed, amount);
+      if (!reduced && !drag) {
+        spinAngle = (spinAngle + delta * (.085 + currentSeed * .10 + weights[1] * .12 + weights[4] * .045 + energy * .069)) % (2 * Math.PI);
+      }
 
       if (canvas.width !== target.width || canvas.height !== target.height) {
         canvas.width = target.width;
@@ -266,6 +334,11 @@ const fateSphere = (() => {
         gl.uniform2f(u.resolution, canvas.width, canvas.height);
         gl.uniform2f(u.center, view.x, view.y);
         gl.uniform2f(u.tilt, ...tilt);
+        gl.uniform2f(u.orientation, yaw - Math.min(1, scrollY / innerHeight) * .4, pitch);
+        gl.uniform1f(u.dna, currentSeed);
+        gl.uniform1f(u.energy, energy);
+        gl.uniform1f(u.completion, completion);
+        gl.uniform1f(u.spinAngle, reduced ? 0 : spinAngle);
         gl.uniform1f(u.radius, Math.max(1, view.r));
         gl.uniform1f(u.time, elapsed);
         gl.uniform1f(u.signal, influence);
@@ -274,7 +347,7 @@ const fateSphere = (() => {
         gl.uniform1f(u.reveal, reduced ? 1 : Math.min(1, formationTime / .95));
         gl.uniform1fv(u['weights[0]'], weights);
         if (shaderProgram === globe.shaderProgram) gl.drawArrays(gl.TRIANGLES, 0, 3);
-        else if (!reduced) gl.drawArrays(gl.POINTS, 0, narrow.matches ? 1000 : 3200);
+        else if (!reduced) gl.drawArrays(gl.POINTS, 0, narrow.matches ? 640 : 2100);
       }
       if (!reduced) requestDraw();
     }
@@ -325,10 +398,10 @@ const fateSphere = (() => {
       holder.style.top = `${height - y}px`;
       holder.style.width = `${r * 2.7}px`;
       holder.style.opacity = pending ? opacity * .35 : opacity;
-      const key = targetWeights.join(',') + ':' + signal;
+      const key = [targetWeights.join(','), signal, seed, level, yaw, pitch].join(':');
       if (key === lastKey) return;
       lastKey = key;
-      const shift = signal * .045;
+      const shift = signal * .045 + seed * 3 + yaw;
       for (let row = 0; row < size; row += 1) {
         for (let col = 0; col < size; col += 1) {
           const px = (col / size - .5) * 2.7;
@@ -339,12 +412,12 @@ const fateSphere = (() => {
           const index = targetWeights.findIndex((weight) => (selector -= weight) < 0);
           const tint = palette[index < 0 ? 4 : index];
           const light = Math.max(0, -.38*px+.66*py+.65*pz);
-          const value = field(px+shift, py, pz);
+          const value = field(px+shift, py+pitch, pz);
           const vein = Math.max(0, 1 - Math.abs(value) * 2.3);
           const contour = Math.pow(.5+.5*Math.cos(value*22), 12)*.13;
           const rim = Math.pow(1-pz, 3)*.29;
           const pixel = (row * size + col) * 4;
-          const shade = .055 + light*.10 + rim + vein*(.14+.84*light) + contour;
+          const shade = .055 + light*.10 + rim + vein*(.14+.84*light) + contour + level*.04;
           const halo = Math.exp(-(radius-1)*13)*.18;
           for (let channel = 0; channel < 3; channel += 1) {
             bitmap.data[pixel+channel] = tint[channel] * (radius < 1 ? shade : .62);
@@ -386,18 +459,79 @@ const fateSphere = (() => {
   });
   start.addEventListener('pointerleave', () => { start.style.transform = ''; });
 
+  const setZoom = (value) => {
+    zoom = Math.max(.68, Math.min(1.30, value));
+    document.querySelector('#zoom-in').disabled = zoom === 1.30;
+    document.querySelector('#zoom-out').disabled = zoom === .68;
+    redraw();
+  };
+  document.querySelector('#zoom-in').addEventListener('click', () => setZoom(zoom + .13));
+  document.querySelector('#zoom-out').addEventListener('click', () => setZoom(zoom - .13));
+  document.querySelector('#zoom-reset').addEventListener('click', () => {
+    yaw = pitch = 0;
+    setZoom(1);
+  });
+  control.addEventListener('pointerdown', (event) => {
+    if (!event.isPrimary || event.button !== 0) return;
+    drag = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    control.setPointerCapture(event.pointerId);
+  });
+  control.addEventListener('pointermove', (event) => {
+    if (drag?.id !== event.pointerId) return;
+    yaw += (event.clientX - drag.x) * .012;
+    pitch = Math.max(-1.5, Math.min(1.5, pitch + (event.clientY - drag.y) * .012));
+    drag.x = event.clientX;
+    drag.y = event.clientY;
+    redraw();
+  });
+  control.addEventListener('lostpointercapture', () => { drag = null; });
+  control.addEventListener('keydown', (event) => {
+    const arrows = { ArrowLeft: [-.18, 0], ArrowRight: [.18, 0], ArrowUp: [0, -.18], ArrowDown: [0, .18] };
+    if (!arrows[event.key]) return;
+    event.preventDefault();
+    const [dx, dy] = arrows[event.key];
+    yaw += dx;
+    pitch = Math.max(-1.5, Math.min(1.5, pitch + dy));
+    redraw();
+  });
+
   return {
-    approach() { active = true; redraw(); },
     input() { signal = (signal + 1) % 8; redraw(); },
     loading(value) { pending = value; redraw(); },
-    result(elements) {
-      const counts = keys.map((key) => Math.max(0, Number(elements[key]) || 0));
-      const total = counts.reduce((sum, count) => sum + count, 0);
-      const distribution = total ? counts.map((count) => count / total) : [0, 0, 0, 0, 1];
+    result(saju) {
+      const signature = [saju.yearPillar, saju.monthPillar, saju.dayPillar, saju.timePillar,
+        ...keys.map((key) => saju.elements[key])].join('|');
+      let hash = 2166136261;
+      for (const character of signature) hash = Math.imul(hash ^ character.codePointAt(0), 16777619);
+      seed = (hash >>> 0) / 4294967296;
+      const counts = keys.map((key) => saju.elements[key]);
+      const sum = counts.reduce((total, count) => total + count, 0);
+      distribution = sum ? counts.map((count) => count / sum) : [0, 0, 0, 0, 1];
       targetWeights.splice(0, 5, ...distribution);
+      signal = yaw = pitch = 0;
       pulse = 1;
+      completion = 0;
+      wave.getAnimations().forEach((animation) => animation.cancel());
+      setZoom(1);
+    },
+    element(key) {
+      targetWeights.splice(0, 5, ...(key ? keys.map((name) => Number(name === key)) : distribution));
       redraw();
     },
-    mission() { pulse = 1; redraw(); },
+    evolution(value, increased) {
+      level = value;
+      if (increased) pulse = 1;
+      if (value !== 3) {
+        completion = 0;
+        wave.getAnimations().forEach((animation) => animation.cancel());
+      } else if (increased && !motion.matches) {
+        completion = 1;
+        wave.animate([
+          { transform: 'translate(-50%, -50%) scale(.2)', opacity: .85 },
+          { transform: 'translate(-50%, -50%) scale(1.75)', opacity: 0 },
+        ], { duration: 1050, easing: 'cubic-bezier(.15,.55,.4,1)' });
+      }
+      redraw();
+    },
   };
 })();
