@@ -1,0 +1,41 @@
+{
+	admin off
+	auto_https disable_redirects
+	default_sni 54.117.57.27
+	servers {
+		protocols h1 h2
+	}
+}
+
+https://54.117.57.27 {
+	tls {
+		issuer acme {
+			dir https://acme-v02.api.letsencrypt.org/directory
+			profile shortlived
+			disable_http_challenge
+		}
+	}
+
+	@fortune {
+		method POST
+		path /api/fortunes
+	}
+	handle @fortune {
+		request_body {
+			max_size 16KB
+		}
+		header Cache-Control no-store
+		reverse_proxy 127.0.0.1:8080 {
+			header_up -Origin
+			transport http {
+				dial_timeout 5s
+				response_header_timeout 320s
+			}
+		}
+	}
+
+	handle {
+		root * /srv/fate-code
+		file_server
+	}
+}

@@ -1,0 +1,16 @@
+name: fate-code-submission
+
+services:
+  website:
+    image: caddy:2.11.9-alpine
+    network_mode: host
+    restart: unless-stopped
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ../../src/main/resources/static:/srv/fate-code:ro
+      - certificates:/data
+      - caddy_config:/config
+
+volumes:
+  certificates:
+  caddy_config:
