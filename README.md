@@ -2,7 +2,13 @@
 
 양력 생년월일·출생시간·성별 입력 → 서버에서 사주·오행 계산 및 미션 3개 선택 → 기존 Ollama에서 운세 요약 생성 → 화면 표시·달성 체크·답변 복사/다운로드.
 
-**Java 21 / Spring Boot 3.5.16 / HTML·CSS·JavaScript / Ollama** 구성입니다. React, Node.js, MySQL, 회원가입, 채팅, 영구 저장은 사용하지 않습니다. Spring Boot 컨테이너 하나만 추가하며 기존 `ollamaContainer`를 재생성하지 않습니다.
+**Java 21 / Spring Boot 3.5.16 / HTML·CSS·JavaScript / Ollama** 구성입니다. EC2 구성은 Java와 Ollama로 실행됩니다. Spring Boot 컨테이너 하나만 추가하며 기존 `ollamaContainer`를 재생성하지 않습니다.
+
+## Windows에서 최신 화면 실행
+
+저장소의 `new-b` 브랜치에서 `start.bat`를 더블클릭하거나 저장소 루트에서 `node server.mjs`를 실행하고 [http://localhost:3001](http://localhost:3001)을 엽니다. Node.js 22 이상이 필요하며 npm 패키지 설치는 필요 없습니다. 기존 미리보기가 3001 포트를 사용 중이면 종료한 뒤 실행하세요.
+
+로컬 서버는 최신 프론트엔드를 제공하고 같은 주소의 `POST /api/fortunes`를 기존 EC2 Spring Boot 서버에 전달합니다. 사주 계산과 AI 생성은 EC2에서 실행됩니다.
 
 ## EC2에서 실행
 

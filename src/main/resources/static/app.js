@@ -127,14 +127,14 @@ form.addEventListener('submit', async (event) => {
     });
     if (!response.ok) {
       const messages = {
-        404: '운세 API를 찾지 못했어요. Spring Boot 서버 주소에서 접속해주세요.',
-        405: '이 서버는 운세 요청을 처리하지 않아요. Spring Boot 서버 주소에서 접속해주세요.',
-        501: '정적 미리보기에서는 운세를 만들 수 없어요. Spring Boot 서버 주소에서 접속해주세요.',
+        404: '운세 API를 찾지 못했어요. 프로젝트의 start.bat로 실행한 뒤 localhost:3001에서 접속해주세요.',
+        405: '이 서버는 운세 요청을 처리하지 않아요. 프로젝트의 start.bat로 실행한 뒤 localhost:3001에서 접속해주세요.',
+        501: '정적 미리보기에서는 운세를 만들 수 없어요. 프로젝트의 start.bat로 실행한 뒤 localhost:3001에서 접속해주세요.',
         504: '서버 응답 시간이 초과됐어요. 잠시 후 다시 시도해주세요.',
       };
       throw new Error(messages[response.status] || data?.message || `운세 요청을 처리하지 못했어요 (HTTP ${response.status}). 다시 시도해주세요.`);
     }
-    if (!responseIsValid(data)) throw new Error('운세 응답 형식을 확인할 수 없어요. Spring Boot 서버에서 다시 시도해주세요.');
+    if (!responseIsValid(data)) throw new Error('운세 응답 형식을 확인할 수 없어요. 잠시 후 다시 시도해주세요.');
     renderResult(data);
   } catch (error) {
     errorMessage.textContent = controller.signal.aborted
