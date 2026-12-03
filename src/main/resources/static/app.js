@@ -16,6 +16,37 @@ const elementSymbols = {
 };
 let currentResult;
 
+const preview = new URLSearchParams(location.search).get('preview') === '1';
+const localPreview = location.protocol === 'file:' || ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+const sampleLink = document.querySelector('#sample-link');
+sampleLink.hidden = !preview && !localPreview;
+const elementColors = { 목: '#6bea91', 화: '#ff5353', 토: '#e4b758', 금: '#d7e5f2', 수: '#80e5ec' };
+
+function sampleResult() {
+  return {
+    date: new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date()),
+    assumedBirthTime: birthTimeUnknown.checked ? '12:00' : null,
+    saju: {
+      yearPillar: '甲子', monthPillar: '丙寅', dayPillar: '庚申', timePillar: '壬午',
+      elements: { 목: 2, 화: 2, 토: 0, 금: 2, 수: 2 },
+    },
+    summary: '흐트러진 생각을 한 줄로 정리해 보세요. 작은 정리가 다음 움직임의 방향을 알려줍니다.',
+    quests: ['미뤄 둔 일 하나를 골라 첫 단계를 시작하세요.', '10분 동안 평소와 다른 길을 걸어보세요.', '오늘 발견한 작은 변화를 한 문장으로 남겨보세요.'],
+  };
+}
+
+if (preview) {
+  document.querySelector('#preview-notice').hidden = false;
+  document.querySelector('#birth-date').value = '2000-01-01';
+  birthTime.value = '12:00';
+}
+
+document.querySelectorAll('a[href="#input"]').forEach((link) => {
+  link.addEventListener('click', () => fateSphere.approach());
+});
+form.addEventListener('input', () => fateSphere.input());
+
+
 function updateBirthTimeInput() {
   birthTime.disabled = birthTimeUnknown.checked;
   birthTime.required = !birthTimeUnknown.checked;
@@ -32,8 +63,13 @@ form.addEventListener('submit', async (event) => {
   loadingMessage.hidden = false;
   errorMessage.hidden = true;
   resultCard.setAttribute('aria-busy', 'true');
+  fateSphere.loading(true);
 
   try {
+    if (preview) {
+      renderResult(sampleResult());
+      return;
+    }
     const payload = Object.fromEntries(new FormData(form));
     payload.birthTimeUnknown = birthTimeUnknown.checked;
     const response = await fetch('/api/fortunes', {
@@ -41,8 +77,11 @@ form.addEventListener('submit', async (event) => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
+    if (!response.ok) {
+      const error = await response.json().catch(() => null);
+      throw new Error(error?.message || '운세를 생성하지 못했습니다. 다시 시도해주세요.');
+    }
     const result = await response.json();
-    if (!response.ok) throw new Error(result.message || '운세를 생성하지 못했습니다. 다시 시도해주세요.');
     renderResult(result);
   } catch (error) {
     errorMessage.textContent = error instanceof TypeError
@@ -54,12 +93,13 @@ form.addEventListener('submit', async (event) => {
     generateButton.firstElementChild.textContent = '오늘의 미션 받기';
     loadingMessage.hidden = true;
     resultCard.setAttribute('aria-busy', 'false');
+    fateSphere.loading(false);
   }
 });
 
 function renderResult(result) {
   currentResult = result;
-  document.querySelector('#result-date').textContent = `${result.date} · 나를 위한 오늘의 기록`;
+  document.querySelector('#result-date').textContent = `${result.date} · ${preview ? '미리보기 샘플' : '나를 위한 오늘의 기록'}`;
   document.querySelector('#summary').textContent = result.summary;
   const timeNote = document.querySelector('#assumed-birth-time');
   timeNote.textContent = assumedBirthTimeNote(result);
@@ -89,7 +129,16 @@ function renderResult(result) {
     label.textContent = `${name}(${hanja})`;
     count.textContent = `${result.saju.elements[name]}개`;
     description.textContent = meaning;
-    term.append(label, count);
+    const meter = document.createElement('span');
+    meter.className = 'element-meter';
+    meter.setAttribute('aria-hidden', 'true');
+    meter.style.setProperty('--element-color', elementColors[name]);
+    for (let index = 0; index < 8; index += 1) {
+      const mark = document.createElement('i');
+      mark.classList.toggle('active', index < result.saju.elements[name]);
+      meter.append(mark);
+    }
+    term.append(label, meter, count);
     item.append(term, description);
     elements.append(item);
   }
@@ -104,6 +153,7 @@ function renderResult(result) {
     checkbox.type = 'checkbox';
     text.textContent = quest;
     checkbox.addEventListener('change', () => {
+      if (checkbox.checked) fateSphere.mission();
       document.querySelector('#quest-count').textContent = `${quests.querySelectorAll('input:checked').length} / 3 완료`;
     });
     label.append(checkbox, text);
@@ -113,6 +163,9 @@ function renderResult(result) {
   document.querySelector('#quest-count').textContent = '0 / 3 완료';
   document.querySelector('#empty-result').hidden = true;
   document.querySelector('#fortune-result').hidden = false;
+  fateSphere.result(result.saju.elements);
+  document.querySelector('#result-title').focus({ preventScroll: true });
+  resultCard.scrollIntoView({ block: 'start' });
 }
 
 function assumedBirthTimeNote(result) {
@@ -159,3 +212,12 @@ document.querySelector('#download-button').addEventListener('click', () => {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
   exportStatus.textContent = '답변을 텍스트 파일로 내려받았습니다.';
 });
+
+// An explicit preview link can open the result without submitting the form.
+if (preview) {
+  const openSample = () => {
+    if (location.hash === '#result') renderResult(sampleResult());
+  };
+  window.addEventListener('hashchange', openSample);
+  openSample();
+}

@@ -3,28 +3,43 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f4f1e9">
-  <title>포춘미션 · 오늘의 작은 실천</title>
-  <link rel="stylesheet" href="/style.css">
-  <script src="/app.js" defer></script>
+  <meta name="theme-color" content="#050505">
+  <title>FATE : CODE — 포춘미션</title>
+  <link rel="stylesheet" href="./style.css">
+  <script src="./sphere.js" defer></script>
+  <script src="./app.js" defer></script>
 </head>
 <body>
   <header class="site-header">
-    <a class="brand" href="/" aria-label="포춘미션 처음으로"><span class="brand-mark" aria-hidden="true">✳</span> FORTUNE MISSION</a>
-    <span class="header-note">나를 알아가는 작은 실천</span>
+    <a class="brand" href="#top" aria-label="포춘미션 처음으로">F<span>/</span>M</a>
+    <nav aria-label="주 메뉴"><a id="sample-link" href="?preview=1#result" hidden>샘플 결과</a><a href="#input">해독 시작 <span aria-hidden="true">↗</span></a></nav>
   </header>
 
-  <main>
+  <main id="top">
     <section class="intro" aria-labelledby="page-title">
-      <p class="eyebrow">오늘의 운세, 오늘의 미션</p>
-      <h1 id="page-title">오늘의 나에게<br>작은 방향을 건네세요.</h1>
-      <p class="intro-copy">태어난 날의 사주와 오행을 바탕으로<br>오늘 실천할 수 있는 세 가지 미션을 전해드려요.</p>
+      <div class="scope" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      <div class="hero-title">
+        <p class="eyebrow">FORTUNE MISSION / 오행 해독</p>
+        <h1 id="page-title"><span><b>FATE<span class="colon">:</span></b></span><span><b>CODE</b></span></h1>
+      </div>
+      <div class="hero-copy">
+        <h2>운명의 해독</h2>
+        <p>태어난 순간의 사주와 오행을 살아 움직이는 구체로 만나고, 오늘의 미션을 발견하세요.</p>
+      </div>
+      <a class="start" href="#input" aria-label="해독 시작"><span aria-hidden="true">↓</span></a>
+      <div class="hero-footer"><span>FIVE ELEMENTS / LIVE SYSTEM</span><span>00 — ORIGIN</span></div>
     </section>
 
+    <div class="visual" aria-hidden="true">
+      <canvas id="sphere"></canvas>
+      <div class="sphere-fallback"></div>
+    </div>
+
     <div class="workspace">
-      <section class="input-card" aria-labelledby="input-title">
-        <div class="section-heading"><span class="step">01</span><h2 id="input-title">나의 정보</h2></div>
+      <section id="input" class="input-card" aria-labelledby="input-title">
+        <div class="section-heading"><span class="step">01</span><h2 id="input-title">출생 기록</h2></div>
         <p class="section-copy">한국 출생 · 양력 기준으로 입력해주세요.</p>
+        <p id="preview-notice" hidden>미리보기 모드 · 고정 샘플 결과가 표시됩니다.</p>
         <form id="fortune-form">
           <label for="birth-date">생년월일 <span>양력</span></label>
           <input id="birth-date" name="birthDate" type="date" required>
@@ -47,11 +62,10 @@
         <p class="input-note">입력 정보와 결과는 별도로 저장하지 않습니다.</p>
       </section>
 
-      <section class="result-card" aria-labelledby="result-title" aria-busy="false">
-        <div class="section-heading"><span class="step">02</span><h2 id="result-title">오늘의 포춘미션</h2></div>
+      <section id="result" class="result-card" aria-labelledby="result-title" aria-busy="false">
+        <div class="section-heading"><span class="step">02</span><h2 id="result-title" tabindex="-1">오늘의 포춘미션</h2></div>
         <div id="empty-result" class="empty-result">
-          <div class="fortune-symbol" aria-hidden="true">✳</div>
-          <h3>어떤 하루를 만들어볼까요?</h3>
+          <h3>해독 대기</h3>
           <p>정보를 입력하면 나의 사주와<br>오늘의 운세, 세 가지 미션이 나타납니다.</p>
         </div>
         <div id="fortune-result" hidden>
@@ -76,6 +90,6 @@
     </div>
     <p class="footnote">운세는 일상 속 작은 실천을 위한 참고로 즐겨주세요.</p>
   </main>
-  <footer><span>FORTUNE MISSION</span><span>작은 실천으로 채우는 오늘.</span></footer>
+  <footer><span>FORTUNE MISSION</span><a href="#top">맨 위로 ↑</a></footer>
 </body>
 </html>
