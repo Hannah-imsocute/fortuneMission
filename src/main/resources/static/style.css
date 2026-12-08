@@ -319,3 +319,138 @@ button:not(:disabled):active { transform: translateY(2px); }
   .zoom-actions { grid-area: zoom; }
   .element-detail { grid-area: detail; }
 }
+
+/* Keep the atmosphere below the sticky DNA canvas and the interactive content. */
+body[data-dominant-element="목"] { --element-accent: #71e6b0; --element-glow: #23b880; }
+body[data-dominant-element="화"] { --element-accent: #ff9774; --element-glow: #f45630; }
+body[data-dominant-element="토"] { --element-accent: #e9c47f; --element-glow: #bb873d; }
+body[data-dominant-element="금"] { --element-accent: #dce9fa; --element-glow: #95b4d9; }
+body[data-dominant-element="수"] { --element-accent: #85c9ff; --element-glow: #3a83ec; }
+
+body[data-dominant-element] :is(.input-card, .result-card) {
+  --cyan: var(--element-accent);
+  --red: var(--element-accent);
+  --line: color-mix(in srgb, var(--element-accent) 25%, #171a1b);
+}
+
+.result-card[data-dominant-element] :is(.result-date, #quest-count) { color: var(--element-accent); }
+.result-card[data-dominant-element] .orbit { border-color: var(--line); }
+.result-card[data-dominant-element] .orbit::after { border-color: var(--line); }
+
+.result-card > .element-atmosphere {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  width: auto;
+  pointer-events: none;
+}
+.atmosphere-field {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100svh;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 84% 68%, color-mix(in srgb, var(--element-glow) 13%, transparent), transparent 53%),
+    radial-gradient(ellipse at 14% 26%, color-mix(in srgb, var(--element-glow) 7%, transparent), transparent 46%);
+}
+.result-reveal :is(.atmosphere-field, #fortune-result) { animation: fade-in .8s ease-out both; }
+.atmosphere-particle {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  color: var(--element-glow);
+  animation-duration: var(--duration);
+  animation-delay: var(--delay);
+  animation-iteration-count: infinite;
+  animation-timing-function: linear;
+}
+.element-atmosphere:not(.in-view) .atmosphere-particle { animation-play-state: paused; }
+
+[data-dominant-element="목"] .atmosphere-particle {
+  width: 2px;
+  height: 26px;
+  border-radius: 100% 100% 45% 45%;
+  background: linear-gradient(var(--element-accent), transparent);
+  box-shadow: 0 -3px 8px currentColor;
+  animation-name: wood-growth;
+}
+@keyframes wood-growth {
+  0% { opacity: 0; transform: translate(0, 18vh) scale(var(--scale)) scaleY(.25); }
+  28% { opacity: .46; }
+  72% { opacity: .32; }
+  100% { opacity: 0; transform: translate(18px, -26vh) scale(var(--scale)) scaleY(1.8); }
+}
+
+[data-dominant-element="화"] .atmosphere-particle {
+  width: 7px;
+  height: 24px;
+  border-radius: 62% 36% 57% 45%;
+  background: radial-gradient(ellipse at 48% 72%, #ffd0a0, #ff7142 38%, #a62d23 68%, transparent 76%);
+  box-shadow: 0 6px 12px #fa4c294d;
+  animation-name: fire-rise;
+}
+@keyframes fire-rise {
+  0% { opacity: 0; transform: translate(0, 25vh) rotate(-22deg) scale(var(--scale)); }
+  24% { opacity: .5; }
+  48% { opacity: .28; transform: translate(18px, 1vh) rotate(16deg) scale(var(--scale)) scaleY(1.4); }
+  61% { opacity: .43; }
+  100% { opacity: 0; transform: translate(-22px, -26vh) rotate(-18deg) scale(.45); }
+}
+
+[data-dominant-element="토"] .atmosphere-particle {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--element-accent);
+  box-shadow: 5px 3px 0 -1px currentColor, -6px 4px 6px currentColor;
+  animation-name: earth-drift;
+  animation-timing-function: ease-in-out;
+  animation-direction: alternate;
+}
+@keyframes earth-drift {
+  from { opacity: .18; transform: translate(-6vw, 9px) scale(var(--scale)); }
+  55% { opacity: .45; }
+  to { opacity: .22; transform: translate(9vw, -20px) scale(var(--scale)); }
+}
+
+[data-dominant-element="금"] .atmosphere-particle {
+  width: 5px;
+  height: 12px;
+  background: linear-gradient(110deg, transparent, var(--element-accent) 43%, #fff 51%, currentColor 54%, transparent);
+  clip-path: polygon(50% 0%, 100% 45%, 50% 100%, 0 62%);
+  animation-name: metal-glint;
+}
+@keyframes metal-glint {
+  0%, 100% { opacity: .08; transform: rotate(18deg) scale(var(--scale)); }
+  42% { opacity: .15; transform: translate(8px, -5px) rotate(40deg) scale(var(--scale)); }
+  48% { opacity: .7; transform: translate(9px, -5px) rotate(52deg) scale(var(--scale)) scaleX(1.35); }
+  60% { opacity: .2; }
+}
+
+[data-dominant-element="수"] .atmosphere-particle {
+  left: 20%;
+  top: calc(22% + var(--wave-index) * 14%);
+  width: 105%;
+  height: 16vh;
+  border-top: 1px solid var(--element-accent);
+  border-radius: 50%;
+  box-shadow: 0 -5px 16px -8px currentColor;
+  animation-name: water-flow;
+  animation-timing-function: ease-in-out;
+  animation-direction: alternate;
+}
+@keyframes water-flow {
+  from { opacity: .13; transform: translate(-17%, 2vh) rotate(-9deg) scaleY(.64); }
+  48% { opacity: .26; }
+  to { opacity: .17; transform: translate(13%, -5vh) rotate(7deg) scaleY(1.35); }
+}
+
+@media (max-width: 680px) {
+  .atmosphere-particle:nth-child(n + 13) { display: none; }
+  .atmosphere-field { opacity: .8; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .atmosphere-particle { display: none; }
+  .result-reveal :is(.atmosphere-field, #fortune-result) { animation: none; }
+}

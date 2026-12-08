@@ -10,6 +10,13 @@ const generateButton = $('#generate-button');
 const loadingMessage = $('#loading-message');
 const errorMessage = $('#error-message');
 const resultCard = $('#result');
+const atmosphere = $('#element-atmosphere');
+const atmosphereField = atmosphere.firstElementChild;
+const elementPriority = ['목', '화', '토', '금', '수'];
+const atmosphereObserver = new IntersectionObserver(([entry]) => {
+  atmosphere.classList.toggle('in-view', entry.isIntersecting);
+});
+atmosphereObserver.observe(atmosphereField);
 const exportStatus = $('#export-status');
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 const elementSymbols = {
@@ -232,6 +239,33 @@ function updateEvolution(increased = false) {
   fateSphere.evolution(level, increased);
 }
 
+function renderAtmosphere(counts) {
+  // Keep the earlier element when counts tie, independently of the API key order.
+  const dominant = elementPriority.reduce((first, element) =>
+    counts[element] > counts[first] ? element : first);
+  document.body.dataset.dominantElement = dominant;
+  resultCard.dataset.dominantElement = dominant;
+
+  const particles = Array.from({ length: dominant === '수' ? 5 : 22 }, (_, index) => {
+    const particle = document.createElement('span');
+    particle.className = 'atmosphere-particle';
+    particle.style.setProperty('--x', `${(index * 37 + 11) % 97}%`);
+    particle.style.setProperty('--y', `${12 + (index * 23) % 79}%`);
+    particle.style.setProperty('--scale', (index * 7 % 13) / 12 + .45);
+    particle.style.setProperty('--duration', `${8 + (index * 3 % 11)}s`);
+    particle.style.setProperty('--delay', `${-index * 1.41}s`);
+    particle.style.setProperty('--wave-index', index);
+    return particle;
+  });
+  atmosphereField.replaceChildren(...particles);
+  atmosphere.hidden = false;
+
+  resultCard.classList.remove('result-reveal');
+  // Restart the reveal on repeat submissions before the browser paints.
+  void resultCard.offsetWidth;
+  resultCard.classList.add('result-reveal');
+}
+
 function renderResult(result) {
   currentResult = result;
   selectedElement = hoveredElement = null;
@@ -272,6 +306,7 @@ function renderResult(result) {
   }
   $('#empty-result').hidden = true;
   $('#fortune-result').hidden = false;
+  renderAtmosphere(result.saju.elements);
   fateSphere.result(result.saju);
   updateEvolution();
   $('#result-title').focus({ preventScroll: true });
