@@ -342,19 +342,67 @@ body[data-dominant-element] :is(.input-card, .result-card) {
   z-index: 0;
   inset: 0;
   width: auto;
+  overflow: hidden;
   pointer-events: none;
 }
 .atmosphere-field {
-  position: sticky;
-  top: 0;
-  height: 100vh;
-  height: 100svh;
-  overflow: hidden;
-  background:
-    radial-gradient(ellipse at 84% 68%, color-mix(in srgb, var(--element-glow) 13%, transparent), transparent 53%),
-    radial-gradient(ellipse at 14% 26%, color-mix(in srgb, var(--element-glow) 7%, transparent), transparent 46%);
+  position: absolute;
+  left: var(--aura-x, 50%);
+  top: var(--aura-y, 35%);
+  width: var(--aura-size, 80vw);
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  background: radial-gradient(ellipse at center,
+    color-mix(in srgb, var(--element-glow) 53%, transparent),
+    color-mix(in srgb, var(--element-glow) 28%, transparent) 23%,
+    color-mix(in srgb, var(--element-glow) 12%, transparent) 42%,
+    transparent 70%);
+}
+.atmosphere-field::before,
+.element-aura,
+.atmosphere-particles {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.atmosphere-field::before {
+  content: "";
+  background: conic-gradient(from 30deg, transparent, var(--element-glow), transparent 32%,
+    transparent 48%, var(--element-glow), transparent 83%);
+  mask-image: radial-gradient(ellipse, transparent 12%, #000 26%, transparent 64%);
+  animation: aura-halo 18s linear infinite;
+}
+.element-aura {
+  animation: aura-flow var(--aura-speed, 14s) ease-in-out infinite alternate;
+}
+[data-dominant-element="목"] { --aura-turn: 15deg; --aura-speed: 13s; }
+[data-dominant-element="화"] { --aura-turn: 9deg; --aura-speed: 5s; }
+[data-dominant-element="토"] { --aura-turn: -11deg; --aura-speed: 19s; }
+[data-dominant-element="금"] { --aura-turn: 8deg; --aura-speed: 10s; }
+[data-dominant-element="수"] { --aura-turn: -26deg; --aura-speed: 15s; }
+@keyframes aura-halo {
+  from { opacity: .2; transform: rotate(0) scale(.95); }
+  50% { opacity: .43; transform: rotate(180deg) scale(1.14); }
+  to { opacity: .2; transform: rotate(360deg) scale(.95); }
+}
+@keyframes aura-flow {
+  from { opacity: .82; transform: rotate(calc(var(--aura-turn) * -.5)) scale(.96); }
+  to { opacity: 1; transform: rotate(var(--aura-turn)) scale(1.08); }
 }
 .result-reveal :is(.atmosphere-field, #fortune-result) { animation: fade-in .8s ease-out both; }
+.element-atmosphere:not(.in-view) .atmosphere-field::before,
+.element-atmosphere:not(.in-view) :is(.element-aura, .atmosphere-particle) {
+  animation-play-state: paused;
+}
+@media (min-width: 941px) {
+  .element-atmosphere::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, #050505 8%, #050505bb 26%, transparent 58%);
+  }
+}
 .atmosphere-particle {
   position: absolute;
   left: var(--x);
@@ -365,11 +413,10 @@ body[data-dominant-element] :is(.input-card, .result-card) {
   animation-iteration-count: infinite;
   animation-timing-function: linear;
 }
-.element-atmosphere:not(.in-view) .atmosphere-particle { animation-play-state: paused; }
 
 [data-dominant-element="목"] .atmosphere-particle {
-  width: 2px;
-  height: 26px;
+  width: 3px;
+  height: 42px;
   border-radius: 100% 100% 45% 45%;
   background: linear-gradient(var(--element-accent), transparent);
   box-shadow: 0 -3px 8px currentColor;
@@ -383,8 +430,8 @@ body[data-dominant-element] :is(.input-card, .result-card) {
 }
 
 [data-dominant-element="화"] .atmosphere-particle {
-  width: 7px;
-  height: 24px;
+  width: 10px;
+  height: 34px;
   border-radius: 62% 36% 57% 45%;
   background: radial-gradient(ellipse at 48% 72%, #ffd0a0, #ff7142 38%, #a62d23 68%, transparent 76%);
   box-shadow: 0 6px 12px #fa4c294d;
@@ -399,8 +446,8 @@ body[data-dominant-element] :is(.input-card, .result-card) {
 }
 
 [data-dominant-element="토"] .atmosphere-particle {
-  width: 3px;
-  height: 3px;
+  width: 5px;
+  height: 5px;
   border-radius: 50%;
   background: var(--element-accent);
   box-shadow: 5px 3px 0 -1px currentColor, -6px 4px 6px currentColor;
@@ -415,8 +462,8 @@ body[data-dominant-element] :is(.input-card, .result-card) {
 }
 
 [data-dominant-element="금"] .atmosphere-particle {
-  width: 5px;
-  height: 12px;
+  width: 8px;
+  height: 19px;
   background: linear-gradient(110deg, transparent, var(--element-accent) 43%, #fff 51%, currentColor 54%, transparent);
   clip-path: polygon(50% 0%, 100% 45%, 50% 100%, 0 62%);
   animation-name: metal-glint;
@@ -447,10 +494,15 @@ body[data-dominant-element] :is(.input-card, .result-card) {
 }
 
 @media (max-width: 680px) {
-  .atmosphere-particle:nth-child(n + 13) { display: none; }
-  .atmosphere-field { opacity: .8; }
+  .atmosphere-particle:nth-child(n + 17) { display: none; }
+  .atmosphere-field { opacity: .78; }
+  [data-dominant-element] .element-section :is(h3, .element-note) {
+    text-shadow: 0 1px 3px #050505, 0 0 8px #050505;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .atmosphere-particle { display: none; }
+  .atmosphere-field::before, .element-aura,
   .result-reveal :is(.atmosphere-field, #fortune-result) { animation: none; }
+  .atmosphere-field::before { opacity: .26; }
 }

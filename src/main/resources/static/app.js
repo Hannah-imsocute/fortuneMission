@@ -11,12 +11,12 @@ const loadingMessage = $('#loading-message');
 const errorMessage = $('#error-message');
 const resultCard = $('#result');
 const atmosphere = $('#element-atmosphere');
-const atmosphereField = atmosphere.firstElementChild;
+const particleLayer = atmosphere.querySelector('.atmosphere-particles');
 const elementPriority = ['목', '화', '토', '금', '수'];
 const atmosphereObserver = new IntersectionObserver(([entry]) => {
   atmosphere.classList.toggle('in-view', entry.isIntersecting);
 });
-atmosphereObserver.observe(atmosphereField);
+atmosphereObserver.observe($('#dna-stage'));
 const exportStatus = $('#export-status');
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 const elementSymbols = {
@@ -246,7 +246,7 @@ function renderAtmosphere(counts) {
   document.body.dataset.dominantElement = dominant;
   resultCard.dataset.dominantElement = dominant;
 
-  const particles = Array.from({ length: dominant === '수' ? 5 : 22 }, (_, index) => {
+  const particles = Array.from({ length: dominant === '수' ? 5 : 34 }, (_, index) => {
     const particle = document.createElement('span');
     particle.className = 'atmosphere-particle';
     particle.style.setProperty('--x', `${(index * 37 + 11) % 97}%`);
@@ -257,8 +257,9 @@ function renderAtmosphere(counts) {
     particle.style.setProperty('--wave-index', index);
     return particle;
   });
-  atmosphereField.replaceChildren(...particles);
+  particleLayer.replaceChildren(...particles);
   atmosphere.hidden = false;
+  elementAura.show(dominant);
 
   resultCard.classList.remove('result-reveal');
   // Restart the reveal on repeat submissions before the browser paints.

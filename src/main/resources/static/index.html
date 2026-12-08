@@ -8,6 +8,7 @@
   <title>FATE : CODE — 포춘미션</title>
   <link rel="stylesheet" href="./style.css">
   <script src="./sphere.js" defer></script>
+  <script src="./element-aura.js" defer></script>
   <script src="./app.js" defer></script>
 </head>
 <body>
@@ -75,7 +76,10 @@
 
       <section id="result" class="result-card" aria-labelledby="result-title" aria-busy="false">
         <div id="element-atmosphere" class="element-atmosphere" aria-hidden="true" hidden>
-          <div class="atmosphere-field"></div>
+          <div class="atmosphere-field">
+            <canvas class="element-aura"></canvas>
+            <div class="atmosphere-particles"></div>
+          </div>
         </div>
         <div class="section-heading"><h2 id="result-title" tabindex="-1">오늘의 포춘미션</h2></div>
         <div id="empty-result" class="empty-result">
